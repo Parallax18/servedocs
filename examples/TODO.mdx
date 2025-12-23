@@ -1,0 +1,306 @@
+# Todo List API
+
+A minimal, production-ready REST API for managing todo items.  
+Designed to be predictable, secure, and easy to integrate with web and mobile clients.
+
+---
+
+## Base URL
+
+`https://api.example.com/v1`
+
+---
+
+## Authentication
+
+All endpoints require authentication.
+
+Clients must send an access token using the `Authorization` header:
+
+```
+Authorization: Bearer <access_token>
+```
+
+The access token uniquely identifies a user.  
+All todos are **strictly scoped to the authenticated user**.
+
+---
+
+## Data Model
+
+### Todo
+
+```json
+{
+  "id": "uuid",
+  "title": "Buy groceries",
+  "description": "Milk, eggs, bread",
+  "completed": false,
+  "created_at": "2025-01-01T12:00:00Z",
+  "updated_at": "2025-01-01T12:00:00Z"
+}
+```
+
+#### Business Logic
+
+- Each todo belongs to exactly one user
+- Users can only read and modify their own todos
+- Listing todos returns the most recent items first
+- Updates are partial (PATCH semantics)
+- Deleting a todo permanently removes it
+- Todos are never auto-deleted when completed
+
+---
+
+## Endpoints
+
+### Create Todo
+
+`POST /todos`
+
+Creates a new todo for the authenticated user.
+
+**Request Body**
+
+```json
+{
+  "title": "Buy groceries",
+  "description": "Milk, eggs, bread"
+}
+```
+
+**Response — 201 Created**
+
+```json
+{
+  "id": "uuid",
+  "title": "Buy groceries",
+  "description": "Milk, eggs, bread",
+  "completed": false,
+  "created_at": "2025-01-01T12:00:00Z",
+  "updated_at": "2025-01-01T12:00:00Z"
+}
+```
+
+### List Todos
+
+`GET /todos`
+
+Returns all todos belonging to the authenticated user.
+
+**Query Parameters**
+
+| Name      | Type    | Description                 |
+| --------- | ------- | --------------------------- |
+| completed | boolean | Filter by completion status |
+
+**Response — 200 OK**
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "title": "Buy groceries",
+      "completed": false
+    }
+  ],
+  "count": 1
+}
+```
+
+### Get Todo
+
+`GET /todos/{id}`
+
+Returns a single todo.
+
+**Response — 200 OK**
+
+```json
+{
+  "id": "uuid",
+  "title": "Buy groceries",
+  "completed": false
+}
+```
+
+### Update Todo
+
+`PATCH /todos/{id}`
+
+Partially updates a todo.
+
+**Request Body**
+
+```json
+{
+  "title": "Buy groceries and fruits",
+  "completed": true
+}
+```
+
+**Response — 200 OK**
+
+```json
+{
+  "id": "uuid",
+  "title": "Buy groceries and fruits",
+  "completed": true
+}
+```
+
+### Delete Todo
+
+`DELETE /todos/{id}`
+
+Permanently deletes a todo.
+
+**Response — 204 No Content**
+
+---
+
+## TypeScript Examples
+
+### Create Todo
+
+```ts
+type CreateTodoInput = {
+  title: string;
+  description?: string;
+};
+
+export async function createTodo(input: CreateTodoInput) {
+  const res = await fetch("https://api.example.com/v1/todos", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to create todo");
+  }
+
+  return res.json();
+}
+```
+
+### List Todos
+
+```ts
+export async function listTodos(completed?: boolean) {
+  const url = new URL("https://api.example.com/v1/todos");
+
+  if (completed !== undefined) {
+    url.searchParams.set("completed", String(completed));
+  }
+
+  const res = await fetch(url.toString(), {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  return res.json();
+}
+```
+
+---
+
+## Rust (Axum) Examples
+
+### Todo Model
+
+```rust
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+use chrono::{DateTime, Utc};
+
+#[derive(Debug, Serialize)]
+pub struct Todo {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub title: String,
+    pub description: Option<String>,
+    pub completed: bool,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+```
+
+### Create Todo Handler
+
+```rust
+use axum::{extract::State, Json};
+use chrono::Utc;
+use uuid::Uuid;
+
+#[derive(Deserialize)]
+pub struct CreateTodoInput {
+    pub title: String,
+    pub description: Option<String>,
+}
+
+pub async fn create_todo(
+    State(app): State<AppState>,
+    user: AuthenticatedUser,
+    Json(input): Json<CreateTodoInput>,
+) -> Json<Todo> {
+    let todo = Todo {
+        id: Uuid::new_v4(),
+        user_id: user.id,
+        title: input.title,
+        description: input.description,
+        completed: false,
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+    };
+
+    app.db.insert_todo(&todo).await.unwrap();
+
+    Json(todo)
+}
+```
+
+---
+
+## Authorization Rule
+
+All database queries must include the authenticated user ID.
+
+```sql
+SELECT *
+FROM todos
+WHERE id = $1
+  AND user_id = $2;
+```
+
+This guarantees that users cannot access another user’s data, even if they guess a valid ID.
+Error Format
+
+All API errors follow the same structure:
+
+{
+"error": "Todo not found",
+"code": "TODO_NOT_FOUND"
+}
+
+Final Notes
+
+This API is intentionally simple but extensible.
+Common extensions include:
+
+    Pagination & cursors
+
+    Due dates
+
+    Labels & tags
+
+    Search
+
+    Reminders & notifications
+
+Happy building 🚀
