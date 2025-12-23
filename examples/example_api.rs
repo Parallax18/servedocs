@@ -13,14 +13,12 @@ async fn main() {
                     title: "Introduction",
                     slug: "intro",
                     emoji: Some("🚀"),
-                    // content: "# Welcome to Servedocs\nThis is a Notion-style documentation crate.",
                     content: include_str!("INTRO.mdx"),
                 },
                 DocPage {
                     title: "Quick Start",
                     slug: "quickstart",
-                    emoji: None, // Testing optional icons
-                    // content: "## Step 1: Install\n`cargo add servedocs`",
+                    emoji: None,
                     content: include_str!("GETTING_STARTED.mdx"),
                 },
             ],
